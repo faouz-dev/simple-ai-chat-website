@@ -1,38 +1,59 @@
-import { useMutation, type UseMutateFunction } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import {
+  useMutation,
+  useQuery,
+  type UseMutateFunction,
+} from "@tanstack/react-query";
+import { useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { Message, OnSendMessage } from "../utils/types";
-import { postMessage } from "../services/zokouGemService";
+import type {
+  History,
+  Message,
+  OnSendMessage,
+  RequestStatus,
+} from "../utils/types";
+import { getHistory, postMessage } from "../services/zokouGemService";
 import { useToken } from "../hooks/useToken";
 
 export function ChatPage() {
+  const urlObject = new URL(window.location.href);
+  const chatOOpened = urlObject.pathname.split("/")[1];
+
   // JwtToken
-  const { token, setToken } = useToken();
+  const { token } = useToken();
 
-  // LoadTokenIfProvided
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("token")) {
-      setToken(url.searchParams.get("token")!);
-      const replaceUrl = new URL(window.location.href);
-      window.history.replaceState({}, "", replaceUrl.origin);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Const fetch for history
+  const { data: historyData, status: getHistoryRequestStatus } = useQuery({
+    queryFn: () => getHistory(token!, chatOOpened),
+    queryKey: ["getHistory"],
+    enabled: !!token,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  });
 
-  const { mutate } = useMutation({
+  const { mutate, status: postMessageRequestStatus } = useMutation({
     mutationFn: ({ message, token }: { message: string; token: string }) =>
       postMessage(message, token),
     mutationKey: ["postMessage"],
   });
 
+  const cantSendMessage =
+    getHistoryRequestStatus == "pending" ||
+    postMessageRequestStatus == "pending";
+
   return (
     <div className="bg-background fixed flex h-screen w-screen">
-      <HistorySideBar />
+      <HistorySideBar
+        history={historyData}
+        requestStatus={getHistoryRequestStatus}
+      />
       <div className="flex flex-1 flex-col px-5 pt-2">
         <Header />
-        <DiscussionSide mutate={mutate} />
+        <DiscussionSide
+          mutate={mutate}
+          cantSendMessage={cantSendMessage}
+          historyRequestStatus={getHistoryRequestStatus}
+        />
       </div>
       {!token && (
         <div className="fixed inset-0 flex h-screen w-screen items-center justify-center bg-black/55">
@@ -65,37 +86,92 @@ function Header() {
   );
 }
 
-function HistorySideBar() {
+function HistorySideBar({
+  history,
+  requestStatus,
+}: {
+  history: History | undefined;
+  requestStatus: RequestStatus;
+}) {
   return (
     <div className="bg-sidebar text-sidebar-foreground fixed inset-0 ms-[-100%] flex h-full w-full flex-col gap-4 p-3 md:static md:ms-0 md:w-65">
-      <a className="text-primary-foreground bg-primary flex w-full items-center justify-between rounded-lg p-3 font-semibold">
+      <button
+        className="text-primary-foreground bg-primary flex w-full items-center justify-between rounded-lg p-3 font-semibold disabled:opacity-55"
+        disabled={requestStatus == "pending"}
+        onClick={() => window.location.href}
+      >
         <span>New Chat</span> <span>+</span>
-      </a>
+      </button>
 
-      <a className="text-secondary-foreground bg-sidebar-primary flex w-full items-center gap-2 rounded-lg p-3 font-semibold">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          strokeWidth={1.5}
-          stroke="currentColor"
-          className="size-5"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M2.25 12.76c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 0 1 1.037-.443 48.282 48.282 0 0 0 5.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"
-          />
-        </svg>
-
-        <span>New Chat</span>
-      </a>
+      {requestStatus == "pending" ? (
+        <>
+          <PendingHistoyItem />
+          <PendingHistoyItem />
+          <PendingHistoyItem />
+          <PendingHistoyItem />
+        </>
+      ) : requestStatus == "success" ? (
+        history?.history.map((h) => (
+          <HistroryItem id={h.id} title={h.text} key={h.id} />
+        ))
+      ) : (
+        <></>
+      )}
     </div>
+  );
+}
+
+function HistroryItem({ title, id }: { id: string; title: string }) {
+  return (
+    <button
+      className="text-secondary-foreground bg-sidebar-primary flex w-full items-center gap-2 rounded-lg p-3 font-semibold"
+      onClick={() => (window.location.href = window.location.origin + "/" + id)}
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+        strokeWidth={1.5}
+        stroke="currentColor"
+        className="size-5"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M2.25 12.76c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 0 1 1.037-.443 48.282 48.282 0 0 0 5.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"
+        />
+      </svg>
+
+      <span>{title}</span>
+    </button>
+  );
+}
+
+function PendingHistoyItem() {
+  return (
+    <button className="text-secondary-foreground flex h-12 w-full animate-pulse items-center gap-2 rounded-lg bg-gray-900 p-3 font-semibold">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+        strokeWidth={1.5}
+        stroke="currentColor"
+        className="size-5"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M2.25 12.76c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 0 1 1.037-.443 48.282 48.282 0 0 0 5.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"
+        />
+      </svg>
+    </button>
   );
 }
 
 function DiscussionSide({
   mutate,
+  cantSendMessage,
+  historyRequestStatus,
 }: {
   mutate: UseMutateFunction<
     string,
@@ -103,6 +179,8 @@ function DiscussionSide({
     { message: string; token: string },
     unknown
   >;
+  cantSendMessage: boolean;
+  historyRequestStatus: RequestStatus;
 }) {
   const { token } = useToken();
 
@@ -124,14 +202,23 @@ function DiscussionSide({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto pt-10">
-      <MessagesDiv messages={messages} />
+      <MessagesDiv
+        messages={messages}
+        historyRequestStatus={historyRequestStatus}
+      />
       {/* Send Message button */}
-      <Input onSendMessage={onSendMessage} />
+      <Input onSendMessage={onSendMessage} cantSendMessage={cantSendMessage} />
     </div>
   );
 }
 
-function Input({ onSendMessage }: { onSendMessage: OnSendMessage }) {
+function Input({
+  onSendMessage,
+  cantSendMessage,
+}: {
+  onSendMessage: OnSendMessage;
+  cantSendMessage: boolean;
+}) {
   const [textContent, setTextContent] = useState("");
 
   return (
@@ -144,8 +231,9 @@ function Input({ onSendMessage }: { onSendMessage: OnSendMessage }) {
           onInput={(e) => setTextContent(e.currentTarget.value)}
         />
         <button
-          className="bg-primary rounded-full p-2"
+          className="bg-primary rounded-full p-2 disabled:opacity-55"
           onClick={() => onSendMessage({ textContent, setTextContent })}
+          disabled={cantSendMessage}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -167,7 +255,35 @@ function Input({ onSendMessage }: { onSendMessage: OnSendMessage }) {
   );
 }
 
-function MessagesDiv({ messages }: { messages: Message[] }) {
+function MessagesDiv({
+  messages,
+  historyRequestStatus,
+}: {
+  messages: Message[];
+  historyRequestStatus: RequestStatus;
+}) {
+  if (historyRequestStatus == "pending")
+    return (
+      <div className="flex flex-1 items-center justify-center pb-10">
+        <div className="bg-primary flex size-15 animate-bounce items-center justify-center rounded-full">
+          <span className="text-4xl font-bold">Z</span>
+        </div>
+      </div>
+    );
+
+  if (messages.length == 0)
+    return (
+      <div className="flex flex-1 items-center justify-center pb-10">
+        <div className="flex flex-col items-center gap-5">
+          <div className="bg-primary flex size-15 items-center justify-center rounded-full">
+            <span className="text-4xl font-bold">Z</span>
+          </div>
+          <span className="text-secondary-foreground font-bold">
+            Comment puis je vous aider ?
+          </span>
+        </div>
+      </div>
+    );
   return (
     <div className="mb-3 flex flex-1 flex-col gap-10 pb-10 md:px-30">
       {messages.map((v, i) =>
