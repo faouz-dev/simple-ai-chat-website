@@ -1,45 +1,36 @@
-import {
-  useMutation,
-  useQuery,
-  type UseMutateFunction,
-} from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type {
-  History,
+  Chat,
   Message,
   OnSendMessage,
   RequestStatus,
 } from "../utils/types";
-import { getHistory, postMessage } from "../services/zokouGemService";
+import {
+  getChatMessageHistory,
+  getHistory,
+  postMessage,
+} from "../services/zokouGemService";
 import { useToken } from "../hooks/useToken";
+import { useChat } from "../hooks/useChat";
 
 export function ChatPage() {
-  const urlObject = new URL(window.location.href);
-  const chatOOpened = urlObject.pathname.split("/")[1];
+  // const urlObject = new URL(window.location.href);
+  // const chatOOpened = urlObject.pathname.split("/")[1];
 
   // JwtToken
   const { token } = useToken();
 
   // Const fetch for history
   const { data: historyData, status: getHistoryRequestStatus } = useQuery({
-    queryFn: () => getHistory(token!, chatOOpened),
+    queryFn: () => getHistory(token!),
     queryKey: ["getHistory"],
     enabled: !!token,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
-
-  const { mutate, status: postMessageRequestStatus } = useMutation({
-    mutationFn: ({ message, token }: { message: string; token: string }) =>
-      postMessage(message, token),
-    mutationKey: ["postMessage"],
-  });
-
-  const cantSendMessage =
-    getHistoryRequestStatus == "pending" ||
-    postMessageRequestStatus == "pending";
 
   return (
     <div className="bg-background fixed flex h-screen w-screen">
@@ -49,11 +40,7 @@ export function ChatPage() {
       />
       <div className="flex flex-1 flex-col px-5 pt-2">
         <Header />
-        <DiscussionSide
-          mutate={mutate}
-          cantSendMessage={cantSendMessage}
-          historyRequestStatus={getHistoryRequestStatus}
-        />
+        <DiscussionSide />
       </div>
       {!token && (
         <div className="fixed inset-0 flex h-screen w-screen items-center justify-center bg-black/55">
@@ -90,42 +77,52 @@ function HistorySideBar({
   history,
   requestStatus,
 }: {
-  history: History | undefined;
+  history: Chat | undefined;
   requestStatus: RequestStatus;
 }) {
+  const { setChatId } = useChat();
+
   return (
-    <div className="bg-sidebar text-sidebar-foreground fixed inset-0 ms-[-100%] flex h-full w-full flex-col gap-4 p-3 md:static md:ms-0 md:w-65">
+    <div className="bg-sidebar text-sidebar-foreground fixed inset-0 ms-[-100%] flex h-full w-full flex-col gap-5 p-3 md:static md:ms-0 md:w-65">
       <button
         className="text-primary-foreground bg-primary flex w-full items-center justify-between rounded-lg p-3 font-semibold disabled:opacity-55"
         disabled={requestStatus == "pending"}
-        onClick={() => window.location.href}
+        onClick={() => setChatId("")}
       >
         <span>New Chat</span> <span>+</span>
       </button>
 
-      {requestStatus == "pending" ? (
-        <>
-          <PendingHistoyItem />
-          <PendingHistoyItem />
-          <PendingHistoyItem />
-          <PendingHistoyItem />
-        </>
-      ) : requestStatus == "success" ? (
-        history?.history.map((h) => (
-          <HistroryItem id={h.id} title={h.text} key={h.id} />
-        ))
-      ) : (
-        <></>
-      )}
+      <div className="flex flex-col gap-2">
+        {requestStatus == "pending" ? (
+          <>
+            <PendingHistoyItem />
+            <PendingHistoyItem />
+            <PendingHistoyItem />
+            <PendingHistoyItem />
+          </>
+        ) : requestStatus == "success" ? (
+          history?.map((h) => (
+            <HistroryItem id={h.id} title={h.title} key={h.id} />
+          ))
+        ) : (
+          <></>
+        )}
+      </div>
     </div>
   );
 }
 
 function HistroryItem({ title, id }: { id: string; title: string }) {
+  const { setChatId, chatId } = useChat();
+
   return (
     <button
-      className="text-secondary-foreground bg-sidebar-primary flex w-full items-center gap-2 rounded-lg p-3 font-semibold"
-      onClick={() => (window.location.href = window.location.origin + "/" + id)}
+      className={
+        "text-secondary-foreground flex w-full items-center gap-2 rounded-lg p-3 font-medium" +
+        " " +
+        (id == chatId ? "bg-sidebar-primary" : "")
+      }
+      onClick={() => setChatId(id)}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -168,46 +165,61 @@ function PendingHistoyItem() {
   );
 }
 
-function DiscussionSide({
-  mutate,
-  cantSendMessage,
-  historyRequestStatus,
-}: {
-  mutate: UseMutateFunction<
-    string,
-    Error,
-    { message: string; token: string },
-    unknown
-  >;
-  cantSendMessage: boolean;
-  historyRequestStatus: RequestStatus;
-}) {
+function DiscussionSide() {
   const { token } = useToken();
+  const { chatId } = useChat();
 
+  const [messages, setMessage] = useState<Message[]>([]);
+
+  // Load chat history
+  const { status: fetchMessageHistoryStatus, data } = useQuery({
+    queryKey: ["load-history-message", chatId],
+    queryFn: () => getChatMessageHistory(chatId, token!),
+    enabled: !!token && chatId.length > 0,
+    refetchOnWindowFocus: false,
+  });
+
+  // Send Message
+  const { mutate, status: postMessageRequestStatus } = useMutation({
+    mutationFn: (props: { message: string; chatId?: string }) =>
+      postMessage(props, token!),
+    mutationKey: ["postMessage"],
+  });
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (data) setMessage(data);
+  }, [data]);
+
+  // Handle send message
   const onSendMessage: OnSendMessage = ({ textContent, setTextContent }) => {
     if (!textContent || textContent.length == 0) return;
     setMessage((prev) => [...prev, { from: "user", textContent }]);
     mutate(
-      { message: textContent, token: token! },
+      { message: textContent, chatId: chatId.length > 0 ? chatId : undefined },
       {
-        onSuccess: (text) => {
-          setMessage((prev) => [...prev, { from: "ai", textContent: text }]);
+        onSuccess: (result) => {
+          setMessage((prev) => [
+            ...prev,
+            { from: "ai", textContent: result.textContent },
+          ]);
         },
       },
     );
     setTextContent("");
   };
 
-  const [messages, setMessage] = useState<Message[]>([]);
-
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto pt-10">
       <MessagesDiv
         messages={messages}
-        historyRequestStatus={historyRequestStatus}
+        historyRequestStatus={chatId ? fetchMessageHistoryStatus : "success"}
       />
       {/* Send Message button */}
-      <Input onSendMessage={onSendMessage} cantSendMessage={cantSendMessage} />
+      <Input
+        onSendMessage={onSendMessage}
+        cantSendMessage={postMessageRequestStatus == "pending"}
+      />
     </div>
   );
 }
@@ -319,7 +331,7 @@ function ZokouMessage({ text }: { text: string }) {
   // `;
 
   return (
-    <div className="max-w-3/4 wrap-break-word">
+    <div className="max-w-full flex-1 wrap-break-word">
       <Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown>
     </div>
   );
