@@ -7,13 +7,13 @@ const queryClient = new QueryClient();
 
 function App() {
   return (
-    <TokenContextProvider>
-      <ChatContextProvider>
-        <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <TokenContextProvider>
+        <ChatContextProvider>
           <ChatPage />;
-        </QueryClientProvider>
-      </ChatContextProvider>
-    </TokenContextProvider>
+        </ChatContextProvider>
+      </TokenContextProvider>
+    </QueryClientProvider>
   );
 }
 

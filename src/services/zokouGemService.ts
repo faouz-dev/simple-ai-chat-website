@@ -33,7 +33,7 @@ export async function getHistory(token: string) {
     headers: { Authorization: "Bearer " + token },
   });
 
-  return result.data.data as Chat;
+  return result.data.data as Chat[];
 }
 
 export async function getChatMessageHistory(chatId: string, token: string) {

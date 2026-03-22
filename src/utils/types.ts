@@ -8,6 +8,6 @@ export type OnSendMessage = ({
 
 export type Message = { from: "user" | "ai"; textContent: string };
 
-export type Chat = { id: string; title: string }[];
+export type Chat = { id: string; title: string };
 
 export type RequestStatus = "pending" | "error" | "success";
