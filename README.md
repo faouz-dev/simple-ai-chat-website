@@ -30,7 +30,7 @@ Designed for speed, simplicity, and a clean user experience, this app allows use
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/your-username/ai-chat-app.git
+git clone https://github.com/faouz-dev/simple-ai-chat-website
 cd ai-chat-app
 ```
 
