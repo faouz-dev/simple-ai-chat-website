@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Message, OnSendMessage, RequestStatus } from "../utils/types";
@@ -11,78 +11,130 @@ import { useToken } from "../hooks/useToken";
 import { useChat } from "../hooks/useChat";
 import { Code } from "../components/Code";
 import { PendingResponse } from "../components/PendingResponse";
+import { FireKeepeRoundedImg } from "../components/FireKeeperRoundedImg";
 export function ChatPage() {
-  const { token } = useToken();
+  const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 768);
+  const toogleOpen = () => {
+    setSidebarOpen((prev) => !prev);
+  };
 
   return (
     <div className="bg-background fixed flex h-screen w-screen">
-      <HistorySideBar />
-      <div className="flex min-w-0 flex-1 flex-col px-5 pt-2">
-        <Header />
+      <HistorySideBar open={sidebarOpen} tooggleOpen={toogleOpen} />
+      <div className="flex max-w-screen min-w-0 flex-1 flex-col px-5 pt-2">
+        <Header toogleOpen={toogleOpen} />
         <DiscussionSide />
       </div>
-      {!token && (
-        <div className="fixed inset-0 flex h-screen w-screen items-center justify-center bg-black/55">
-          <div className="border-primary bg-background flex w-80 flex-col items-center gap-10 rounded-4xl border-2 p-10 text-center">
-            <span className="text-foreground font-bold">
-              Please Login to an account
-            </span>
-            <a
-              className="bg-primary text-primary-foreground w-full rounded-2xl p-3 font-bold"
-              href={
-                "http://localhost:3000/login?redirect=" + window.location.href
-              }
-            >
-              Login
-            </a>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
-function Header() {
+function Header({ toogleOpen }: { toogleOpen: () => void }) {
   return (
-    <div className="flex items-center justify-between">
-      <span>=</span>
-      <span className="uppercase">zokou-gem</span>
-      <span>...</span>
+    <div className="flex items-center">
+      <button onClick={toogleOpen}>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+          strokeWidth={1.5}
+          stroke="currentColor"
+          className="size-6"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"
+          />
+        </svg>
+      </button>
+      <div className="flex w-full items-center justify-center">
+        <span className="uppercase">firekeeper-ai</span>
+      </div>
     </div>
   );
 }
 
-function HistorySideBar() {
+function HistorySideBar({
+  open,
+  tooggleOpen,
+}: {
+  open: boolean;
+  tooggleOpen: () => void;
+}) {
   const {
     setChatId,
     chatHistory: history,
     historyRequestStatus: requestStatus,
   } = useChat();
 
+  const { token } = useToken();
+
   return (
-    <div className="bg-sidebar text-sidebar-foreground fixed inset-0 ms-[-100%] flex h-full w-full flex-col gap-5 p-3 md:static md:ms-0 md:w-65">
+    <div
+      className={`bg-sidebar text-sidebar-foreground fixed inset-0 z-99 flex h-full w-full flex-col gap-5 p-3 md:static md:w-65 ${open ? "ms-0" : "-ms-[100%] md:-ms-65"} transition-all duration-300`}
+    >
+      <div className="flex justify-end p-5 md:hidden">
+        <button onClick={tooggleOpen}>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            strokeWidth={1.5}
+            stroke="currentColor"
+            className="size-6"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M6 18 18 6M6 6l12 12"
+            />
+          </svg>
+        </button>
+      </div>
       <button
         className="text-primary-foreground bg-primary flex w-full items-center justify-between rounded-lg p-3 font-semibold disabled:opacity-55"
-        disabled={requestStatus == "pending"}
+        disabled={requestStatus == "pending" && token != undefined}
         onClick={() => setChatId("new_chat")}
       >
         <span>New Chat</span> <span>+</span>
       </button>
 
-      <div className="flex flex-col gap-2">
-        {requestStatus == "pending" || !history ? (
-          <>
-            <PendingHistoyItem />
-            <PendingHistoyItem />
-          </>
-        ) : requestStatus == "success" ? (
-          history?.map((h) => (
-            <HistroryItem id={h.id} title={h.title} key={h.id} />
-          ))
-        ) : (
-          <></>
-        )}
-      </div>
+      {token ? (
+        <div className="flex flex-col gap-2 overflow-y-auto">
+          {requestStatus == "pending" || !history ? (
+            <>
+              <PendingHistoyItem />
+              <PendingHistoyItem />
+            </>
+          ) : requestStatus == "success" ? (
+            history?.map((h) => (
+              <HistroryItem id={h.id} title={h.title} key={h.id} />
+            ))
+          ) : (
+            <></>
+          )}
+        </div>
+      ) : (
+        <div className="flex h-full w-full items-center justify-center">
+          <div className="flex w-full flex-col gap-2">
+            <div className="font-meduim text-center">
+              Connectez vous pour sauvegarder les historiques de discussion
+            </div>
+            <button
+              className="bg-secondary text-secondary-foreground w-full rounded-lg p-3 text-center"
+              onClick={() =>
+                (window.location.href =
+                  import.meta.env.VITE_ENV_LOGIN_PAGE +
+                  "?redirect=" +
+                  window.location.href)
+              }
+            >
+              Se connecter
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -114,7 +166,7 @@ function HistroryItem({ title, id }: { id: string; title: string }) {
         />
       </svg>
 
-      <span>{title}</span>
+      <span className="truncate">{title}</span>
     </button>
   );
 }
@@ -142,13 +194,19 @@ function PendingHistoyItem() {
 
 function DiscussionSide() {
   const { token } = useToken();
-  const { chatId, initNewChat, onNewChat } = useChat();
-  const [messages, setMessage] = useState<Message[]>([]);
+  const { chatId, initNewChat, onNewChat, setChatId } = useChat();
+  const [messages, setMessage] = useState<
+    { from: "error" | "ai" | "user"; textContent: string }[]
+  >([]);
   const ref = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
   // Load chat history
-  const { status: fetchMessageHistoryStatus, data } = useQuery({
+  const {
+    status: fetchMessageHistoryStatus,
+    data,
+    isError,
+  } = useQuery({
     queryKey: ["load-history-message", chatId],
     queryFn: () => getChatMessageHistory(chatId, token!),
     enabled: !!token && chatId.length > 0,
@@ -158,8 +216,11 @@ function DiscussionSide() {
 
   // Send Message
   const { mutate, status: postMessageRequestStatus } = useMutation({
-    mutationFn: (props: { message: string; chatId?: string }) =>
-      postMessage(props, token!),
+    mutationFn: (props: {
+      message: string;
+      chatId?: string;
+      history?: Message[];
+    }) => postMessage(props, token),
     mutationKey: ["postMessage"],
   });
 
@@ -175,14 +236,21 @@ function DiscussionSide() {
   useEffect(() => {
     if (data) {
       setMessage(data);
-      scrollToEnd();
     }
   }, [data]);
 
+  // On historyFetchError we goes to new chat or unlogged chatload
+  if (isError || (!token && chatId.length > 0)) {
+    setChatId("new_chat");
+  }
+
   // Vider la liste des message a chaque new triger de chat
   useEffect(() => {
-    const unSubscribe = onNewChat(() => setMessage([]));
-    return unSubscribe();
+    const unSubscribe = onNewChat(() => {
+      console.log("new chat initialised");
+      setMessage([]);
+    });
+    return () => unSubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -193,7 +261,11 @@ function DiscussionSide() {
     setTextContent("");
     setMessage((prev) => [...prev, { from: "user", textContent: text }]);
     mutate(
-      { message: text, chatId: chatId.length > 0 ? chatId : undefined },
+      {
+        message: text,
+        chatId: chatId.length > 0 ? chatId : undefined,
+        history: !token ? data : undefined,
+      },
       {
         onSuccess: (result) => {
           setMessage((prev) => [
@@ -224,6 +296,15 @@ function DiscussionSide() {
           if (chatId.length == 0 && result.chat) {
             initNewChat(result.chat);
           }
+        },
+        onError: (error) => {
+          setMessage((prev) => [
+            ...prev,
+            {
+              from: "error",
+              textContent: typeof error == "string" ? error : error.message,
+            },
+          ]);
         },
       },
     );
@@ -258,6 +339,18 @@ function Input({
 }) {
   const [textContent, setTextContent] = useState("");
 
+  // Listen to keybard
+  const onKeyBoardPress: React.KeyboardEventHandler<HTMLTextAreaElement> = (
+    e,
+  ) => {
+    const key = e.key;
+    if (key == "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      onSendMessage({ textContent, setTextContent });
+    }
+  };
+
   return (
     <div className="bg-background sticky bottom-0 py-2 pb-5 md:px-30">
       <div className="bg-input border-border flex w-full items-center gap-5 rounded-2xl border px-5 py-3">
@@ -266,6 +359,7 @@ function Input({
           placeholder="Entrer votre message..."
           value={textContent}
           onInput={(e) => setTextContent(e.currentTarget.value)}
+          onKeyDown={onKeyBoardPress}
         />
         <button
           className="bg-primary rounded-full p-2 disabled:opacity-55"
@@ -297,7 +391,7 @@ function MessagesDiv({
   historyRequestStatus,
   awaitingModelResponse,
 }: {
-  messages: Message[];
+  messages: { from: "ai" | "user" | "error"; textContent: string }[];
   historyRequestStatus: RequestStatus;
   awaitingModelResponse: boolean;
 }) {
@@ -306,9 +400,7 @@ function MessagesDiv({
   if (historyRequestStatus == "pending")
     return (
       <div className="flex flex-1 items-center justify-center pb-10">
-        <div className="bg-primary flex size-15 animate-bounce items-center justify-center rounded-full">
-          <span className="text-4xl font-bold">Z</span>
-        </div>
+        <FireKeepeRoundedImg className="flex size-20 animate-bounce items-center justify-center overflow-hidden rounded-full" />
       </div>
     );
 
@@ -316,9 +408,7 @@ function MessagesDiv({
     return (
       <div className="flex flex-1 items-center justify-center pb-10">
         <div className="flex flex-col items-center gap-5">
-          <div className="bg-primary flex size-15 items-center justify-center rounded-full">
-            <span className="text-4xl font-bold">Z</span>
-          </div>
+          <FireKeepeRoundedImg />
           <span className="text-secondary-foreground font-bold">
             Comment puis je vous aider ?
           </span>
@@ -333,8 +423,10 @@ function MessagesDiv({
       {messages.map((v, i) =>
         v.from == "ai" ? (
           <ZokouMessage text={v.textContent} key={i} />
-        ) : (
+        ) : v.from == "user" ? (
           <UserMessage text={v.textContent} key={i} />
+        ) : (
+          <ErrorShowCase text={v.textContent} />
         ),
       )}
       {awaitingModelResponse && (
@@ -400,10 +492,49 @@ export function ZokouMessage({ text }: { text: string }) {
               {children}
             </blockquote>
           ),
+          table: ({ children }) => (
+            <div className="my-4 w-full overflow-x-auto">
+              <table className="border-border w-full border-collapse overflow-hidden rounded-xl border">
+                {children}
+              </table>
+            </div>
+          ),
+
+          thead: ({ children }) => (
+            <thead className="bg-muted">{children}</thead>
+          ),
+
+          tbody: ({ children }) => (
+            <tbody className="divide-border divide-y">{children}</tbody>
+          ),
+
+          tr: ({ children }) => (
+            <tr className="hover:bg-muted/50 transition-colors">{children}</tr>
+          ),
+
+          th: ({ children }) => (
+            <th className="text-foreground px-4 py-2 text-left text-sm font-semibold">
+              {children}
+            </th>
+          ),
+
+          td: ({ children }) => (
+            <td className="text-muted-foreground px-4 py-2 text-sm">
+              {children}
+            </td>
+          ),
         }}
       >
         {text}
       </Markdown>
     </div>
+  );
+}
+
+function ErrorShowCase({ text }: { text: string }) {
+  return (
+    <span className="w-fit max-w-[70%] rounded-lg border border-[#f5c6cb] bg-[#f8d7da] p-2 wrap-break-word text-[#721c24] italic">
+      {text}
+    </span>
   );
 }

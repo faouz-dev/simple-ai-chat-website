@@ -58,7 +58,7 @@ export function ChatContextProvider({
   const initNewChat = (chat: Chat) => {
     setChatHistory((prev) => {
       if (prev == null) return [chat];
-      return [...prev, chat];
+      return [chat, ...prev];
     });
     window.history.replaceState({}, "", window.location.origin + "/" + chat.id);
     window.document.title = chat.title;
