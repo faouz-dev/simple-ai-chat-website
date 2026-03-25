@@ -19,7 +19,7 @@ export function ChatPage() {
   };
 
   return (
-    <div className="bg-background fixed flex h-screen w-screen pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className="bg-background fixed flex h-screen w-screen">
       <HistorySideBar open={sidebarOpen} tooggleOpen={toogleOpen} />
       <div className="flex max-w-screen min-w-0 flex-1 flex-col px-5 pt-2">
         <Header toogleOpen={toogleOpen} />
@@ -352,7 +352,7 @@ function Input({
   };
 
   return (
-    <div className="bg-background sticky bottom-0 py-2 pb-5 md:px-30">
+    <div className="bg-background sticky bottom-0 py-2 pb-15 md:px-30 md:pb-5">
       <div className="bg-input border-border flex w-full items-center gap-5 rounded-2xl border px-5 py-3">
         <textarea
           className="text-foreground placeholder:text-muted-foreground h-auto max-h-30 w-full resize-none border-none focus:outline-none"
