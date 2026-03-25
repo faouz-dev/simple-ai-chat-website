@@ -19,7 +19,7 @@ export function ChatPage() {
   };
 
   return (
-    <div className="bg-background fixed flex h-screen w-screen">
+    <div className="bg-background fixed flex h-screen w-screen pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <HistorySideBar open={sidebarOpen} tooggleOpen={toogleOpen} />
       <div className="flex max-w-screen min-w-0 flex-1 flex-col px-5 pt-2">
         <Header toogleOpen={toogleOpen} />
